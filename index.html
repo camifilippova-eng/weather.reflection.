@@ -1,0 +1,520 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Weather Reflection</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one friendly column. Seasons chips on top, a question, three big tappable weather cards, a message line, a small teacher footer. */
+:root {
+  --sky-top: #6fcbff;
+  --sky-bottom: #e3f6ff;
+  --ink: #1d2b5c;
+  --white: #ffffff;
+  --sun: #ffc928;
+  --sun-deep: #ff9f1c;
+  --sun-card: #fff0b0;
+  --cloud-card: #e2defc;
+  --cloud-shade: #8f9cf0;
+  --cloud-deep: #6572dd;
+  --rain: #3b94ff;
+  --rain-deep: #1c5fd6;
+  --rain-card: #c8e8ff;
+  --font: 'Fredoka', 'Comic Sans MS', 'Trebuchet MS', system-ui, sans-serif;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 18px;
+  color: var(--ink);
+  background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bottom) 70%);
+  background-color: var(--sky-bottom);
+  min-height: 100%;
+  overflow-x: hidden;
+}
+
+/* drifting background clouds */
+.bg-cloud {
+  position: fixed;
+  left: -200px;
+  width: 140px;
+  height: 44px;
+  background: rgba(255, 255, 255, 0.75);
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 0;
+  animation: drift linear infinite;
+}
+.bg-cloud::before, .bg-cloud::after {
+  content: "";
+  position: absolute;
+  background: inherit;
+  border-radius: 50%;
+}
+.bg-cloud::before { width: 62px; height: 62px; left: 22px; top: -30px; }
+.bg-cloud::after { width: 48px; height: 48px; left: 70px; top: -20px; }
+.bg-cloud.c1 { top: 14%; animation-duration: 60s; }
+.bg-cloud.c2 { top: 52%; transform: scale(0.7); animation-duration: 85s; animation-delay: -30s; }
+.bg-cloud.c3 { top: 80%; transform: scale(1.1); animation-duration: 100s; animation-delay: -55s; opacity: 0.8; }
+@keyframes drift { from { left: -200px; } to { left: 110%; } }
+
+.wrap {
+  position: relative;
+  z-index: 1;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding-block: 28px 44px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+header { text-align: center; }
+
+.seasons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.seasons li {
+  padding: 5px 16px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.seasons .spring { background: #b9f0a0; }
+.seasons .summer { background: #ffe066; }
+.seasons .autumn { background: #ffb870; }
+.seasons .winter { background: #d3ecff; }
+
+h1 {
+  margin: 0;
+  font-size: clamp(2.1rem, 7vw, 3.6rem);
+  font-weight: 700;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.ask {
+  margin: 12px auto 28px;
+  max-width: 30ch;
+  font-size: clamp(1.15rem, 3.4vw, 1.5rem);
+  font-weight: 500;
+  text-wrap: balance;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 22px;
+}
+
+.choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px 16px 20px;
+  border: 5px solid var(--white);
+  border-radius: 30px;
+  font: inherit;
+  color: var(--ink);
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 9px 0 rgba(29, 43, 92, 0.2);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.choice:hover { transform: translateY(-4px); box-shadow: 0 13px 0 rgba(29, 43, 92, 0.2); }
+.choice:active { transform: translateY(4px); box-shadow: 0 4px 0 rgba(29, 43, 92, 0.2); }
+.choice:focus-visible { outline: 4px solid var(--ink); outline-offset: 4px; }
+.choice.go { z-index: 3; }
+.choice.sun { background: var(--sun-card); }
+.choice.cloud { background: var(--cloud-card); }
+.choice.drop { background: var(--rain-card); }
+
+.art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 190px;
+  animation: idle 3.6s ease-in-out infinite alternate;
+}
+.choice.cloud .art { animation-delay: -1.2s; }
+.choice.drop .art { animation-delay: -2.4s; }
+@keyframes idle { from { transform: translateY(0); } to { transform: translateY(-6px); } }
+
+.shape { width: 170px; height: 170px; overflow: visible; position: relative; z-index: 1; }
+
+.label {
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.count {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 20px 6px;
+  border-radius: 999px;
+  background: var(--white);
+}
+.num {
+  display: inline-block;
+  min-width: 1.2ch;
+  font-size: 2.6rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.num.pop { animation: pop 0.45s ease; }
+@keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.5); } 100% { transform: scale(1); } }
+.unit { font-size: 1rem; font-weight: 500; }
+
+.bar {
+  width: 100%;
+  height: 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.75);
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  transition: width 0.6s ease;
+}
+.sun .bar i { background: var(--sun-deep); }
+.cloud .bar i { background: var(--cloud-deep); }
+.drop .bar i { background: var(--rain-deep); }
+
+/* ---------- SUN: rays spin, face pulses, light glows ---------- */
+.rays { transform-origin: 100px 100px; }
+.sun-body { transform-origin: 100px 100px; }
+.glow {
+  position: absolute;
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 224, 80, 0.95) 0%, rgba(255, 224, 80, 0) 68%);
+  opacity: 0;
+  z-index: 0;
+}
+.choice.sun.go .rays { animation: spin 3.2s ease-in-out; }
+.choice.sun.go .sun-body { animation: shine 3.2s ease-in-out; }
+.choice.sun.go .glow { animation: glow 3.2s ease-in-out; }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(540deg); } }
+@keyframes shine {
+  0%, 100% { transform: scale(1); }
+  25% { transform: scale(1.18); }
+  50% { transform: scale(1.06); }
+  75% { transform: scale(1.18); }
+}
+@keyframes glow {
+  0% { opacity: 0; transform: scale(0.6); }
+  25%, 75% { opacity: 1; transform: scale(1.6); }
+  100% { opacity: 0; transform: scale(0.8); }
+}
+
+/* ---------- CLOUD: floats from side to side ---------- */
+.choice.cloud.go .shape { animation: floaty 3.2s ease-in-out; }
+@keyframes floaty {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(34px, -14px); }
+  45% { transform: translate(-34px, 6px); }
+  70% { transform: translate(30px, -12px); }
+  100% { transform: translate(0, 0); }
+}
+
+/* ---------- RAIN DROP: grows bigger ---------- */
+.choice.drop.go .shape { animation: grow 3.2s ease-in-out; transform-origin: 50% 60%; }
+@keyframes grow {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.6); }
+  70% { transform: scale(1.6) rotate(-4deg); }
+  85% { transform: scale(1.6) rotate(4deg); }
+  100% { transform: scale(1); }
+}
+.ripple {
+  position: absolute;
+  bottom: 14px;
+  width: 120px;
+  height: 36px;
+  border: 5px solid var(--rain);
+  border-radius: 50%;
+  opacity: 0;
+  z-index: 0;
+}
+.choice.drop.go .ripple { animation: ripple 2.4s ease-out; }
+.choice.drop.go .ripple.r2 { animation-delay: 0.5s; }
+@keyframes ripple {
+  0% { opacity: 0.9; transform: scale(0.3); }
+  100% { opacity: 0; transform: scale(1.7); }
+}
+
+.msg {
+  min-height: 2.6em;
+  margin: 30px 0 6px;
+  text-align: center;
+  font-size: clamp(1.25rem, 3.6vw, 1.7rem);
+  font-weight: 600;
+  text-wrap: balance;
+}
+.msg.show { animation: msgin 0.5s ease; }
+@keyframes msgin { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 20px;
+  margin-top: 18px;
+}
+.total {
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: var(--white);
+  font-weight: 600;
+  font-size: 1rem;
+}
+.reset {
+  padding: 8px 18px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.reset:hover { background: var(--white); }
+.reset:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
+.reset.confirm { background: var(--ink); color: var(--white); }
+.note { width: 100%; margin: 0; text-align: center; font-size: 0.85rem; font-weight: 400; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+</style>
+
+<div class="bg-cloud c1" aria-hidden="true"></div>
+<div class="bg-cloud c2" aria-hidden="true"></div>
+<div class="bg-cloud c3" aria-hidden="true"></div>
+
+<main class="wrap">
+  <header>
+    <ul class="seasons" aria-label="The four seasons">
+      <li class="spring">Spring</li>
+      <li class="summer">Summer</li>
+      <li class="autumn">Autumn</li>
+      <li class="winter">Winter</li>
+    </ul>
+    <h1>Weather and Seasons</h1>
+    <p class="ask">How did you feel about our lesson today? Tap one picture.</p>
+  </header>
+
+  <section class="choices" aria-label="Choose how well you understood the lesson">
+
+    <button class="choice sun" type="button" data-key="sun" aria-label="Sun. I understood everything.">
+      <span class="art" aria-hidden="true">
+        <span class="glow"></span>
+        <svg class="shape" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+          <g class="rays" stroke="#ff9f1c" stroke-width="10" stroke-linecap="round">
+            <line x1="100" y1="16" x2="100" y2="38" transform="rotate(0 100 100)"/>
+            <line x1="100" y1="16" x2="100" y2="38" transform="rotate(30 100 100)"/>
+            <line x1="100" y1="16" x2="100" y2="38" transform="rotate(60 100 100)"/>
+            <line x1="100" y1="16" x2="100" y2="38" transform="rotate(90 100 100)"/>
+            <line x1="100" y1="16" x2="100" y2="38" transform="rotate(120 100 100)"/>
+            <line x1="100" y1="16" x2="100" y2="38" transform="rotate(150 100 100)"/>
+            <line x1="100" y1="16" x2="100" y2="38" transform="rotate(180 100 100)"/>
+            <line x1="100" y1="16" x2="100" y2="38" transform="rotate(210 100 100)"/>
+            <line x1="100" y1="16" x2="100" y2="38" transform="rotate(240 100 100)"/>
+            <line x1="100" y1="16" x2="100" y2="38" transform="rotate(270 100 100)"/>
+            <line x1="100" y1="16" x2="100" y2="38" transform="rotate(300 100 100)"/>
+            <line x1="100" y1="16" x2="100" y2="38" transform="rotate(330 100 100)"/>
+          </g>
+          <g class="sun-body">
+            <circle cx="100" cy="100" r="46" fill="#ffc928" stroke="#ff9f1c" stroke-width="5"/>
+            <circle cx="86" cy="94" r="5.5" fill="#1d2b5c"/>
+            <circle cx="114" cy="94" r="5.5" fill="#1d2b5c"/>
+            <circle cx="76" cy="110" r="7" fill="#ff7a59" opacity="0.5"/>
+            <circle cx="124" cy="110" r="7" fill="#ff7a59" opacity="0.5"/>
+            <path d="M84 111 Q100 129 116 111" fill="none" stroke="#1d2b5c" stroke-width="5" stroke-linecap="round"/>
+          </g>
+        </svg>
+      </span>
+      <span class="label">I understood everything</span>
+      <span class="count"><span class="num" id="n-sun">0</span><span class="unit" id="u-sun">students</span></span>
+      <span class="bar" aria-hidden="true"><i id="b-sun"></i></span>
+    </button>
+
+    <button class="choice cloud" type="button" data-key="cloud" aria-label="Cloud. I understood something.">
+      <span class="art" aria-hidden="true">
+        <svg class="shape" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <g id="cloudShape">
+              <circle cx="72" cy="118" r="26"/>
+              <circle cx="102" cy="96" r="36"/>
+              <circle cx="136" cy="114" r="28"/>
+              <rect x="60" y="114" width="96" height="30" rx="15"/>
+            </g>
+          </defs>
+          <use href="#cloudShape" fill="#8f9cf0" stroke="#8f9cf0" stroke-width="12" stroke-linejoin="round"/>
+          <use href="#cloudShape" fill="#ffffff"/>
+          <circle cx="88" cy="114" r="5.5" fill="#1d2b5c"/>
+          <circle cx="118" cy="114" r="5.5" fill="#1d2b5c"/>
+          <circle cx="78" cy="127" r="6.5" fill="#ff7a59" opacity="0.4"/>
+          <circle cx="128" cy="127" r="6.5" fill="#ff7a59" opacity="0.4"/>
+          <path d="M94 126 Q103 135 112 126" fill="none" stroke="#1d2b5c" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="label">I understood something</span>
+      <span class="count"><span class="num" id="n-cloud">0</span><span class="unit" id="u-cloud">students</span></span>
+      <span class="bar" aria-hidden="true"><i id="b-cloud"></i></span>
+    </button>
+
+    <button class="choice drop" type="button" data-key="drop" aria-label="Rain drop. I need help to understand.">
+      <span class="art" aria-hidden="true">
+        <span class="ripple r1"></span>
+        <span class="ripple r2"></span>
+        <svg class="shape" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+          <path d="M100 26 C100 26 54 84 54 122 a46 46 0 0 0 92 0 C146 84 100 26 100 26 Z" fill="#3b94ff" stroke="#1c5fd6" stroke-width="5" stroke-linejoin="round"/>
+          <path d="M76 120 a24 24 0 0 0 14 22" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" opacity="0.65"/>
+          <circle cx="86" cy="116" r="5.5" fill="#1d2b5c"/>
+          <circle cx="114" cy="116" r="5.5" fill="#1d2b5c"/>
+          <path d="M91 133 Q100 141 109 133" fill="none" stroke="#1d2b5c" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="label">I need help to understand</span>
+      <span class="count"><span class="num" id="n-drop">0</span><span class="unit" id="u-drop">students</span></span>
+      <span class="bar" aria-hidden="true"><i id="b-drop"></i></span>
+    </button>
+
+  </section>
+
+  <p class="msg" id="msg" aria-live="polite">Tap the picture that fits you best.</p>
+
+  <footer>
+    <span class="total" id="total">0 students have answered</span>
+    <button class="reset" id="reset" type="button">Reset counts</button>
+    <p class="note">Teacher note: the counts are saved on this device, so use one screen for the whole class.</p>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var KEY = 'weather-reflection-counts-v1';
+  var keys = ['sun', 'cloud', 'drop'];
+  var counts = { sun: 0, cloud: 0, drop: 0 };
+  var messages = {
+    sun: 'Super! You are a weather star!',
+    cloud: 'Good job! Let us practise a little more.',
+    drop: 'That is OK! Your teacher will help you.'
+  };
+
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (raw) {
+      var saved = JSON.parse(raw);
+      keys.forEach(function (k) {
+        var v = parseInt(saved && saved[k], 10);
+        if (v > 0) counts[k] = v;
+      });
+    }
+  } catch (e) {}
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(counts)); } catch (e) {}
+  }
+
+  function total() {
+    return counts.sun + counts.cloud + counts.drop;
+  }
+
+  function render() {
+    var t = total();
+    keys.forEach(function (k) {
+      document.getElementById('n-' + k).textContent = counts[k];
+      document.getElementById('u-' + k).textContent = counts[k] === 1 ? 'student' : 'students';
+      document.getElementById('b-' + k).style.width = t ? Math.round(counts[k] / t * 100) + '%' : '0%';
+    });
+    document.getElementById('total').textContent =
+      t === 1 ? '1 student has answered' : t + ' students have answered';
+  }
+
+  var timers = {};
+  function play(btn, key) {
+    btn.classList.remove('go');
+    void btn.offsetWidth;
+    btn.classList.add('go');
+    clearTimeout(timers[key]);
+    timers[key] = setTimeout(function () { btn.classList.remove('go'); }, 3300);
+  }
+
+  function say(text) {
+    var m = document.getElementById('msg');
+    m.textContent = text;
+    m.classList.remove('show');
+    void m.offsetWidth;
+    m.classList.add('show');
+  }
+
+  document.querySelectorAll('.choice').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var key = btn.getAttribute('data-key');
+      counts[key] += 1;
+      save();
+      render();
+      var num = document.getElementById('n-' + key);
+      num.classList.remove('pop');
+      void num.offsetWidth;
+      num.classList.add('pop');
+      play(btn, key);
+      say(messages[key]);
+    });
+  });
+
+  var resetBtn = document.getElementById('reset');
+  var resetTimer;
+  resetBtn.addEventListener('click', function () {
+    if (!resetBtn.classList.contains('confirm')) {
+      resetBtn.classList.add('confirm');
+      resetBtn.textContent = 'Tap again to clear all counts';
+      resetTimer = setTimeout(function () {
+        resetBtn.classList.remove('confirm');
+        resetBtn.textContent = 'Reset counts';
+      }, 4000);
+      return;
+    }
+    clearTimeout(resetTimer);
+    counts = { sun: 0, cloud: 0, drop: 0 };
+    save();
+    render();
+    resetBtn.classList.remove('confirm');
+    resetBtn.textContent = 'Reset counts';
+    say('Counts cleared. Ready for the next class!');
+  });
+
+  render();
+})();
+</script>
+
+</body></html>
